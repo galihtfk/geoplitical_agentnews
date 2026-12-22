@@ -1,0 +1,296 @@
+@import "tailwindcss";
+
+/* ============================================================================
+ * GeoPulse Design System — Precision Obsidian SaaS & Intelligence Workspace
+ * Blueprint: design-system/geopulse/MASTER.md
+ * - Geometric Sans (Plus Jakarta Sans) + Tabular Numerals + IBM Plex Mono (Code)
+ * - Deep Matte Obsidian (#09090B) + Elevated Bento Surfaces (#121216 / #17171C)
+ * - Smooth nested geometry (16px cards -> 12px inner rows -> 10px controls)
+ * ============================================================================ */
+
+:root {
+  --bg-canvas: #09090b;
+  --bg-sidebar: #0c0c0f;
+  --bg-surface: #121216;
+  --bg-surface-inner: #17171c;
+  --bg-elevated: #1e1e25;
+  --bg-inset: #0d0d11;
+
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.14);
+
+  --accent-primary: #f4f4f5;
+  --accent-primary-hover: #ffffff;
+  --accent-primary-ink: #09090b;
+  --accent-chart: #8b5cf6;
+
+  --signal-positive: #34d399;
+  --signal-caution: #fbbf24;
+  --signal-critical: #f87171;
+  --signal-info: #60a5fa;
+  --signal-neutral: #a1a1aa;
+
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+
+  --radius-card: 16px;
+  --radius-inner: 12px;
+  --radius-control: 10px;
+  --radius-pill: 9999px;
+
+  --ease-snappy: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@theme inline {
+  --color-background: var(--bg-canvas);
+  --color-foreground: var(--text-primary);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+}
+
+/* Clean geometric sans numeric alignment for KPIs, timestamps, and metrics */
+.tabular-nums-sans {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tabular monospace strictly for SQL identifiers, JSONB payloads, & shortcuts */
+.tabular-data,
+.font-code {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Primary Bento Card Surface (16px outer radius) */
+.bento-card,
+.surface-glass,
+.ledger-frame {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+
+/* Nested Inner Item / Account-Style Row / Asset Tile (12px inner radius) */
+.bento-inner,
+.surface-panel,
+.ledger-inset {
+  background: var(--bg-surface-inner);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-inner);
+}
+
+/* Inset Well for Code, SQL, & Inputs */
+.inset-well {
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-inner);
+}
+
+/* Interactive Card & Row Transitions */
+.interactive-card,
+.spatial-card,
+.dossier-entry {
+  transition:
+    border-color 140ms var(--ease-snappy),
+    background-color 140ms var(--ease-snappy),
+    transform 140ms var(--ease-snappy);
+}
+
+.interactive-card:hover,
+.spatial-card:hover,
+.dossier-entry:hover {
+  border-color: var(--border-strong);
+  background-color: #15151a;
+}
+
+/* Tactile 8-State Command Buttons */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 36px;
+  padding: 0.45rem 0.95rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  border-radius: var(--radius-control);
+  background: var(--accent-primary);
+  color: var(--accent-primary-ink);
+  border: 1px solid transparent;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 140ms var(--ease-snappy),
+    transform 80ms var(--ease-snappy);
+}
+
+.btn-primary:hover {
+  background: var(--accent-primary-hover);
+}
+
+.btn-primary:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+.btn-primary:active {
+  transform: scale(0.97);
+}
+
+.btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 36px;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-inner);
+  color: #e4e4e7;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 140ms var(--ease-snappy),
+    border-color 140ms var(--ease-snappy),
+    color 140ms var(--ease-snappy),
+    transform 80ms var(--ease-snappy);
+}
+
+.btn-secondary:hover {
+  border-color: var(--border-strong);
+  background: #1e1e25;
+  color: #ffffff;
+}
+
+.btn-secondary:focus-visible {
+  outline: 2px solid #a1a1aa;
+  outline-offset: 2px;
+}
+
+.btn-secondary:active {
+  transform: scale(0.97);
+}
+
+.btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* Compact Pill Link / Header Action ("View all", "+ New") */
+.pill-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: 30px;
+  padding: 0 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-inner);
+  color: #d4d4d8;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition:
+    background-color 140ms var(--ease-snappy),
+    border-color 140ms var(--ease-snappy),
+    color 140ms var(--ease-snappy),
+    transform 80ms var(--ease-snappy);
+}
+
+.pill-action:hover {
+  background: #202028;
+  border-color: var(--border-strong);
+  color: #ffffff;
+}
+
+.pill-action:focus-visible {
+  outline: 2px solid #a1a1aa;
+  outline-offset: 2px;
+}
+
+.pill-action:active {
+  transform: scale(0.97);
+}
+
+/* Standard Input & Select Controls (10px radius) */
+.ui-input,
+.ledger-input {
+  height: 36px;
+  padding: 0 0.75rem;
+  border-radius: var(--radius-control);
+  background: var(--bg-inset);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  transition:
+    border-color 130ms var(--ease-snappy),
+    background-color 130ms var(--ease-snappy);
+}
+
+.ui-input::placeholder,
+.ledger-input::placeholder {
+  color: var(--text-muted);
+}
+
+.ui-input:hover,
+.ledger-input:hover {
+  border-color: var(--border-strong);
+}
+
+.ui-input:focus-visible,
+.ledger-input:focus-visible {
+  outline: 2px solid rgba(244, 244, 245, 0.45);
+  outline-offset: 1px;
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.focus-ring:focus-visible {
+  outline: 2px solid rgba(244, 244, 245, 0.55);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .interactive-card,
+  .spatial-card,
+  .dossier-entry,
+  .btn-primary,
+  .btn-secondary,
+  .pill-action,
+  .ui-input,
+  .ledger-input {
+    transition: none;
+  }
+
+  .btn-primary:active,
+  .btn-secondary:active,
+  .pill-action:active {
+    transform: none;
+  }
+}

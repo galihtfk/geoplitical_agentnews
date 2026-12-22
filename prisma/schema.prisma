@@ -1,0 +1,229 @@
+// ============================================================================
+// Geopolitical News & Sentiment Monitoring Agent — PostgreSQL Schema
+// ============================================================================
+// Skema ini dirancang khusus untuk mempelajari konsep fundamental RDBMS:
+// 1. Primary Key (UUID) & Composite Primary Key (@@id([a, b]))
+// 2. Foreign Key & Referential Integrity (onDelete: Cascade / Restrict)
+// 3. Relasi 1:N (sources -> articles), 1:1 (articles -> analyses),
+//    dan M:N (articles <-> actors, articles <-> topics)
+// 4. PostgreSQL Native Types: UUID, ENUM, TEXT, dan JSONB
+// 5. Indexing (@@index) untuk mempercepat query filter & pengurutan
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ----------------------------------------------------------------------------
+// ENUMS (Menjamin konsistensi nilai di level database PostgreSQL)
+// ----------------------------------------------------------------------------
+
+enum ArticleStatus {
+  PENDING
+  ANALYZED
+  FAILED
+}
+
+enum SentimentLabel {
+  POSITIVE
+  NEUTRAL
+  NEGATIVE
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum ActorType {
+  STATE     // Negara berdaulat (misal: Indonesia, USA, China)
+  IGO       // Organisasi Internasional (misal: ASEAN, UN, NATO, EU)
+  NON_STATE // Aktor non-negara (korporasi strategis, aliansi, kelompok)
+}
+
+enum ActorRole {
+  PROTAGONIST // Aktor utama pengambil kebijakan/tindakan
+  TARGET      // Aktor terdampak kebijakan/sanksi/konflik
+  MEDIATOR    // Penengah diplomasi
+  OBSERVER    // Disebutkan sebagai konteks
+}
+
+enum AgentRunStatus {
+  RUNNING
+  SUCCESS
+  PARTIAL
+  FAILED
+}
+
+// ----------------------------------------------------------------------------
+// 1. SOURCES — Sumber Berita / Media Internasional (Relasi 1:N ke articles)
+// ----------------------------------------------------------------------------
+model Source {
+  id              String    @id @default(uuid()) @db.Uuid
+  name            String
+  rssUrl          String    @unique @map("rss_url")
+  countryCode     String?   @map("country_code") @db.VarChar(8)
+  credibilityTier Int       @default(2) @map("credibility_tier") // 1=Wire/Global, 2=Regional, 3=Analysis
+  isActive        Boolean   @default(true) @map("is_active")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  articles        Article[]
+
+  @@map("sources")
+}
+
+// ----------------------------------------------------------------------------
+// 2. AGENT_RUNS — Audit Log Setiap Eksekusi AI Agent (Relasi 1:N ke articles)
+// ----------------------------------------------------------------------------
+model AgentRun {
+  id               String         @id @default(uuid()) @db.Uuid
+  status           AgentRunStatus @default(RUNNING)
+  triggerType      String         @default("MANUAL") @map("trigger_type")
+  articlesFetched  Int            @default(0) @map("articles_fetched")
+  articlesAnalyzed Int            @default(0) @map("articles_analyzed")
+  errorMessage     String?        @map("error_message") @db.Text
+  startedAt        DateTime       @default(now()) @map("started_at")
+  finishedAt       DateTime?      @map("finished_at")
+
+  articles         Article[]
+
+  @@index([startedAt(sort: Desc)])
+  @@map("agent_runs")
+}
+
+// ----------------------------------------------------------------------------
+// 3. ARTICLES — Berita Mentah yang Diambil oleh Fetcher
+//    - url @unique mencegah duplikasi berita di level database
+// ----------------------------------------------------------------------------
+model Article {
+  id             String        @id @default(uuid()) @db.Uuid
+  sourceId       String        @map("source_id") @db.Uuid
+  agentRunId     String?       @map("agent_run_id") @db.Uuid
+  title          String
+  url            String        @unique
+  contentSnippet String?       @map("content_snippet") @db.Text
+  author         String?
+  status         ArticleStatus @default(PENDING)
+  publishedAt    DateTime      @map("published_at")
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  source         Source        @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  agentRun       AgentRun?     @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
+  analysis       Analysis?     // Relasi 1:1 (opsional sampai AI selesai menganalisis)
+  actors         ArticleActor[]
+  topics         ArticleTopic[]
+
+  @@index([publishedAt(sort: Desc)])
+  @@index([status])
+  @@index([sourceId])
+  @@map("articles")
+}
+
+// ----------------------------------------------------------------------------
+// 4. ANALYSES — Hasil Analisis AI Agent (Relasi 1:1 Extension Table)
+//    - Dipisah dari `articles` agar data fakta & interpretasi AI terpisah rapi
+//    - `rawAiResponse` menggunakan tipe PostgreSQL JSONB
+// ----------------------------------------------------------------------------
+model Analysis {
+  id               String         @id @default(uuid()) @db.Uuid
+  articleId        String         @unique @map("article_id") @db.Uuid
+  executiveSummary String         @map("executive_summary") @db.Text
+  sentimentLabel   SentimentLabel @map("sentiment_label")
+  sentimentScore   Float          @map("sentiment_score") // Skala -1.00 s.d. +1.00
+  riskLevel        RiskLevel      @map("risk_level")
+  primaryRegion    String         @map("primary_region")
+  modelUsed        String         @map("model_used")
+  rawAiResponse    Json?          @map("raw_ai_response") @db.JsonB
+  analyzedAt       DateTime       @default(now()) @map("analyzed_at")
+
+  article          Article        @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([riskLevel])
+  @@index([sentimentLabel])
+  @@index([primaryRegion])
+  @@map("analyses")
+}
+
+// ----------------------------------------------------------------------------
+// 5. ACTORS — Entitas Negara, Organisasi Internasional, & Aktor Non-Negara
+// ----------------------------------------------------------------------------
+model Actor {
+  id        String         @id @default(uuid()) @db.Uuid
+  name      String         @unique
+  actorType ActorType      @map("actor_type")
+  isoCode   String?        @map("iso_code") @db.VarChar(12)
+  region    String
+
+  articles  ArticleActor[]
+
+  @@index([region])
+  @@map("actors")
+}
+
+// ----------------------------------------------------------------------------
+// 6. ARTICLE_ACTORS — Junction Table (Relasi M:N articles <-> actors)
+//    - Menggunakan Composite Primary Key (articleId, actorId)
+//    - Menyimpan atribut kontekstual relasi: peran & sentimen spesifik aktor
+// ----------------------------------------------------------------------------
+model ArticleActor {
+  articleId      String          @map("article_id") @db.Uuid
+  actorId        String          @map("actor_id") @db.Uuid
+  role           ActorRole       @default(OBSERVER)
+  actorSentiment SentimentLabel? @map("actor_sentiment")
+
+  article        Article         @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  actor          Actor           @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@id([articleId, actorId])
+  @@index([actorId])
+  @@map("article_actors")
+}
+
+// ----------------------------------------------------------------------------
+// 7. TOPICS — Taksonomi Isu Hubungan Internasional
+// ----------------------------------------------------------------------------
+model Topic {
+  id       String         @id @default(uuid()) @db.Uuid
+  name     String         @unique
+  slug     String         @unique
+
+  articles ArticleTopic[]
+
+  @@map("topics")
+}
+
+// ----------------------------------------------------------------------------
+// 8. ARTICLE_TOPICS — Junction Table (Relasi M:N articles <-> topics)
+// ----------------------------------------------------------------------------
+model ArticleTopic {
+  articleId String  @map("article_id") @db.Uuid
+  topicId   String  @map("topic_id") @db.Uuid
+
+  article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  topic     Topic   @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@id([articleId, topicId])
+  @@index([topicId])
+  @@map("article_topics")
+}
+
+// ----------------------------------------------------------------------------
+// 9. WATCHLISTS — Daftar Kata Kunci / Isu Prioritas Pengguna
+// ----------------------------------------------------------------------------
+model Watchlist {
+  id           String    @id @default(uuid()) @db.Uuid
+  label        String
+  keyword      String    @unique
+  minRiskLevel RiskLevel @default(MEDIUM) @map("min_risk_level")
+  isActive     Boolean   @default(true) @map("is_active")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  @@map("watchlists")
+}
